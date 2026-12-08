@@ -1,6 +1,10 @@
 <!doctype html>
 <html lang="es">
 <head>
+<link rel="icon" type="image/png" href="icono.png">
+<link rel="apple-touch-icon" href="icono.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0867d4">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#fff4e7">
@@ -88,7 +92,7 @@
   .track { height:8px; border-radius:9px; background:#eadfd4; overflow:hidden; }
   .fill { height:100%; width:70%; border-radius:9px; transition:width .25s; }
   #hungerFill { background:var(--orange); } #energyFill { background:var(--blue); } #happyFill { background:#e9a6a0; }
-  .actions { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; }
+  .actions { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   button {
     border:0; border-radius:16px; padding:13px 10px; font:600 .96rem inherit;
     font-size:.95rem; color:var(--ink); background:#fff0df; cursor:pointer;
@@ -174,8 +178,9 @@
     </div>
     <div class="actions">
       <button onclick="act('feed')">🍎 Dar de comer</button>
-      <button onclick="act('play')">🎾 Jugar</button>
       <button onclick="act('sleep')">💤 Dormir</button>
+      <button onclick="act('play')">🎾 Jugar</button>
+      
     </div>
     <div class="rename"><button onclick="openName(true)">Cambiar nombre</button></div>
   </section>
