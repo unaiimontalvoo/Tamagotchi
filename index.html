@@ -216,6 +216,8 @@
   @keyframes sleep { to { transform:translateY(7px) scale(.96); filter:brightness(.92); } }
 
   .touch-hint { text-align:center; color:var(--muted); font-size:.78rem; margin:-7px 0 12px; }
+  .gyro-setting { display:block; margin:0 auto 8px; padding:8px 12px; background:#e5f2f8; font-size:.82rem; }
+  .gyro-status { min-height:1em; margin:-2px 0 12px; color:var(--muted); font-size:.75rem; text-align:center; }
   #pet { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   #pet:focus-visible { outline:3px dashed var(--blue); outline-offset:8px; border-radius:45%; }
   .toy-ball {
@@ -261,6 +263,8 @@
     </div>
     <div class="status" id="status" aria-live="polite">Yo tengo mi Tamagotchi (<b>TÚ</b>) <br>Ahora tienes el tuyo</div>
     <div class="touch-hint">👆 Tócame para acariciarme</div>
+    <button class="gyro-setting" id="gyroButton" type="button" aria-pressed="false">Activar giroscopio</button>
+    <div class="gyro-status" id="gyroStatus" aria-live="polite"></div>
     <div class="meters">
       <div class="meter"><div class="meter-top"><span>🍎 Hambre</span><b id="hungerVal">70</b></div><div class="track"><div class="fill" id="hungerFill"></div></div></div>
       <div class="meter" id="energyMeter"><div class="meter-top"><span>⚡ Energía</span><b id="energyVal">70</b></div><div class="track"><div class="fill" id="energyFill"></div></div><div class="energy-recovery" id="energyRecovery">Recuperando…</div></div>
@@ -299,6 +303,8 @@ let state;
 try { state = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}")}; }
 catch { state = {...defaults}; }
 let audioContext = null;
+let gyroscopeActive = false;
+let orientationBaseline = null;
 
 const $ = id => document.getElementById(id);
 function save() {
@@ -484,6 +490,7 @@ function applyTimeAway() {
   }
 }
 function followPointer(event) {
+  if (event.pointerType !== "mouse" || gyroscopeActive) return;
   document.querySelectorAll(".pupil").forEach(pupil => {
     const eye = pupil.parentElement.getBoundingClientRect();
     const x = Math.max(-1, Math.min(1, (event.clientX - (eye.left + eye.width / 2)) / (eye.width / 2)));
@@ -491,8 +498,60 @@ function followPointer(event) {
     pupil.style.transform = `translate(${x * 6}px, ${y * 7}px)`;
   });
 }
+function followOrientation(event) {
+  if (typeof event.beta !== "number" || typeof event.gamma !== "number") return;
+  if (!orientationBaseline) {
+    orientationBaseline = { beta:event.beta, gamma:event.gamma };
+    return;
+  }
+  const x = Math.max(-1, Math.min(1, (event.gamma - orientationBaseline.gamma) / 25));
+  const y = Math.max(-1, Math.min(1, (event.beta - orientationBaseline.beta) / 25));
+  document.querySelectorAll(".pupil").forEach(pupil => {
+    pupil.style.transform = `translate(${x * 6}px, ${y * 7}px)`;
+  });
+}
 function resetPupils() {
+  if (gyroscopeActive) return;
   document.querySelectorAll(".pupil").forEach(pupil => pupil.style.transform = "");
+}
+async function toggleGyroscope() {
+  const button = $("gyroButton");
+  if (gyroscopeActive) {
+    window.removeEventListener("deviceorientation", followOrientation);
+    gyroscopeActive = false;
+    orientationBaseline = null;
+    button.textContent = "Activar giroscopio";
+    button.setAttribute("aria-pressed", "false");
+    $("gyroStatus").textContent = "Seguimiento del ratón activado.";
+    resetPupils();
+    return;
+  }
+  if (!("DeviceOrientationEvent" in window)) {
+    $("gyroStatus").textContent = "Este navegador no permite usar el giroscopio.";
+    return;
+  }
+  if (!window.isSecureContext) {
+    $("gyroStatus").textContent = "El giroscopio necesita una conexión segura (HTTPS).";
+    return;
+  }
+  try {
+    if (typeof window.DeviceOrientationEvent.requestPermission === "function") {
+      const permission = await window.DeviceOrientationEvent.requestPermission();
+      if (permission !== "granted") {
+        $("gyroStatus").textContent = "No se concedió permiso para usar el giroscopio.";
+        return;
+      }
+    }
+    orientationBaseline = null;
+    window.addEventListener("deviceorientation", followOrientation);
+    gyroscopeActive = true;
+    button.textContent = "Desactivar giroscopio";
+    button.setAttribute("aria-pressed", "true");
+    $("gyroStatus").textContent = "Inclina el móvil para mover los ojos.";
+  } catch (error) {
+    $("gyroStatus").textContent = "No se pudo activar el giroscopio. Comprueba los permisos del navegador.";
+    console.error("No se pudo activar el giroscopio:", error);
+  }
 }
 $("soundToggle").checked = state.sound;
 $("soundToggle").addEventListener("change", event => {
@@ -508,6 +567,7 @@ $("pet").addEventListener("keydown", e => {
 });
 $("pet").parentElement.addEventListener("pointermove", followPointer);
 $("pet").parentElement.addEventListener("pointerleave", resetPupils);
+$("gyroButton").addEventListener("click", toggleGyroscope);
 $("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") saveName(); });
 $("nameOverlay").addEventListener("click", e => { if (e.target === $("nameOverlay") && state.name) $("nameOverlay").classList.remove("show"); });
 applyTimeAway(); update(); save();
